@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Voice Generator</title>
+  <style>
+    /* Reset and base */
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #0e0e23;
+      color: #e0e6f8;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    body {
+      position: relative;
+      text-align: center;
+      padding: 2rem 0;
+      overflow-x: hidden;
+    }
+    .bg-blob {
+      position: fixed;
+      top: 40%;
+      left: 70%;
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, #00ffe7 35%, #002f40 95%);
+      opacity: 0.55;
+      border-radius: 55% 45% 60% 40% / 45% 50% 55% 60%;
+      filter: blur(50px);
+      animation: floatBlob 10s infinite alternate ease-in-out;
+      z-index: 0;
+      will-change: transform;
+    }
+    @keyframes floatBlob {
+      0% { transform: scale(1) translateY(0) rotate(0deg); }
+      100% { transform: scale(1.15) translateY(-50px) rotate(15deg); }
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      background: linear-gradient(145deg, #202040ee, #101020ee);
+      border-radius: 25px;
+      padding: 2rem 1.5rem;
+      max-width: 500px;
+      margin: 2rem auto;
+      box-shadow:
+        0 0 14px 2px #00ffffdd,
+        inset 0 0 60px #00eaff66,
+        0 8px 34px 0 rgba(0, 255, 255, 0.25);
+      color: #b0faff;
+    }
+    h1 {
+      font-size: 2.2rem;
+      margin: 0 0 1rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #00f6ff;
+      text-shadow:
+        0 0 8px #00f6ff,
+        0 0 24px #00a6ffbb;
+    }
+    button {
+      background: linear-gradient(90deg, #00fff7 15%, #008eaa 95%);
+      border: none;
+      border-radius: 30px;
+      padding: 12px 28px;
+      color: #011f27;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow:
+        0 0 12px #00fff7cc,
+        0 5px 14px #00fff7cc;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    button:hover {
+      background: linear-gradient(90deg, #00cfe7 35%, #00a0cc 95%);
+      transform: translateY(-2px) scale(1.04);
+      box-shadow:
+        0 0 22px #00eaff,
+        0 10px 33px 0 rgba(0, 255, 255, 0.44);
+    }
+    button:active {
+      transform: scale(0.96);
+    }
+    #tts-input {
+      padding: 10px 16px;
+      border-radius: 24px;
+      border: 2px solid #00d1debb;
+      background: #001f2c;
+      color: #a0f0ff;
+      width: 80%;
+      max-width: 350px;
+      font-size: 1rem;
+      box-shadow: inset 0 0 8px #00dfffcc;
+    }
+    #audioPlayer, #echoAudio, #llmAudio {
+      margin-top: 1rem;
+      display: none;
+      width: 90%;
+      max-width: 400px;
+      border-radius: 15px;
+      box-shadow: 0 0 20px #00fff7cc;
+      background-color: #0a0a19;
+    }
+    #errorMsg, #echoErrorMsg, #llmErrorMsg {
+      margin-top: 0.75rem;
+      min-height: 1.3em;
+      color: #ff5252;
+      font-weight: 500;
+    }
+    #echoStatus, #llmStatus {
+      margin-top: 0.75rem;
+      min-height: 1.3em;
+      font-weight: 500;
+      color: #00f7ff;
+    }
+    #echo-bot-controls, #llm-bot-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    #echo-bot-controls > div, #llm-bot-controls > div {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+    }
+    .llm-transcript, .llm-reply {
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      max-height: 120px;
+      overflow-y: auto;
+      padding: 6px;
+      border: 1px solid #00eaff60;
+      border-radius: 8px;
+      background: #001f2c;
+      margin-top: 0.5rem;
+      text-align: left;
+    }
+    .llm-reply {
+      font-weight: bold;
+      color: #00fff0;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-blob"></div>
+
+  <div class="card">
+    <h1>AI Text-to-Speech</h1>
+    <input id="tts-input" type="text" placeholder="Enter text to synthesize..." autocomplete="off" />
+    <button id="tts-submit">Generate Audio</button>
+    <audio id="audioPlayer" controls></audio>
+    <div id="errorMsg"></div>
+  </div>
+
+  <div class="card">
+    <h1>Echo Bot</h1>
+    <div id="echo-bot-controls">
+      <div>
+        <button id="startRecordingBtn">Start Recording</button>
+        <button id="stopRecordingBtn" disabled>Stop Recording</button>
+      </div>
+      <audio id="echoAudio" controls></audio>
+      <div id="echoErrorMsg"></div>
+      <div id="echoStatus"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>LLM Voice Chat</h1>
+    <div id="llm-bot-controls">
+      <div>
+        <button id="llmStartBtn">Start LLM Voice Chat</button>
+        <button id="llmStopBtn" disabled>Stop</button>
+      </div>
+      <audio id="llmAudio" controls></audio>
+      <div id="llmErrorMsg"></div>
+      <div class="llm-transcript" id="llmTranscript"></div>
+      <div class="llm-reply" id="llmReply"></div>
+      <div id="llmStatus"></div>
+    </div>
+  </div>
+
+  <script>
+    // Text-to-Speech
+    document.getElementById('tts-submit').onclick = async () => {
+      const errorMsg = document.getElementById('errorMsg');
+      const audioPlayer = document.getElementById('audioPlayer');
+      errorMsg.textContent = ""; audioPlayer.style.display = 'none';
+      const text = document.getElementById('tts-input').value.trim();
+      if (!text) { errorMsg.textContent = "Please enter some text."; return; }
+      try {
+        const response = await fetch('http://127.0.0.1:8000/tts', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const result = await response.json();
+        if (response.ok && result.audio_url) {
+          audioPlayer.src = result.audio_url; audioPlayer.style.display = 'block'; audioPlayer.play();
+        } else errorMsg.textContent = result.detail || "Error from server.";
+      } catch (e) { errorMsg.textContent = "Network/server error."; }
+    };
+
+    // Echo Bot
+    let mediaRecorder, recordedChunks = [];
+    startRecordingBtn.onclick = async () => {
+      echoErrorMsg.textContent = ""; echoStatus.textContent = "";
+      recordedChunks = []; echoAudio.style.display = 'none';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+          const formData = new FormData(); formData.append("file", blob, "echo.webm");
+          fetch("http://127.0.0.1:8000/tts/echo", { method: "POST", body: formData })
+            .then(r => r.json()).then(result => {
+              echoStatus.textContent = "Transcript: " + (result.transcript || "(no transcript)");
+              if (result.audio_url) { echoAudio.src = result.audio_url; echoAudio.style.display = 'block'; echoAudio.play(); }
+              else echoErrorMsg.textContent = "No audio from Murf.";
+            });
+        };
+        mediaRecorder.start();
+        startRecordingBtn.disabled = true; stopRecordingBtn.disabled = false;
+      } catch (err) { echoErrorMsg.textContent = err.message; }
+    };
+    stopRecordingBtn.onclick = () => {
+      if (mediaRecorder?.state !== "inactive") {
+        mediaRecorder.stop(); startRecordingBtn.disabled = false; stopRecordingBtn.disabled = true;
+      }
+    };
+
+    // LLM Voice Chat
+    let llmMediaRecorder, llmChunks = [];
+    llmStartBtn.onclick = async () => {
+      llmErrorMsg.textContent = ""; llmStatus.textContent = "";
+      llmTranscript.textContent = ""; llmReply.textContent = "";
+      llmChunks = []; llmAudio.style.display = 'none';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        llmMediaRecorder = new MediaRecorder(stream);
+        llmMediaRecorder.ondataavailable = e => { if (e.data.size > 0) llmChunks.push(e.data); };
+        llmMediaRecorder.onstop = () => {
+          const blob = new Blob(llmChunks, { type: 'audio/webm' });
+          const formData = new FormData(); formData.append("file", blob, "llm.webm");
+          llmStatus.textContent = "AI thinking...";
+          fetch("http://127.0.0.1:8000/llm/query", { method: "POST", body: formData })
+            .then(r => r.json()).then(result => {
+              llmTranscript.textContent = "You said: " + (result.transcript || "(no transcript)");
+              llmReply.textContent = "AI said: " + (result.llm_response_text || "(no reply)");
+              if (result.audio_url) { llmAudio.src = result.audio_url; llmAudio.style.display = 'block'; llmAudio.play(); }
+              else llmErrorMsg.textContent = "No audio from Murf.";
+            });
+        };
+        llmMediaRecorder.start();
+        llmStartBtn.disabled = true; llmStopBtn.disabled = false;
+      } catch (err) { llmErrorMsg.textContent = err.message; }
+    };
+    llmStopBtn.onclick = () => {
+      if (llmMediaRecorder?.state !== "inactive") {
+        llmMediaRecorder.stop(); llmStartBtn.disabled = false; llmStopBtn.disabled = true;
+      }
+    };
+  </script>
+</body>
+</html>
+
+python -m uvicorn backend.main:app --reload
+murf ai key : ap2_fb644310-c006-49c8-a13d-7226f2260dac
+assembaly ai key : 6012b53a60f2474aa76ca93e6f97077a
+gemini key : AIzaSyDDKvLSt5D587RlesCZXv9hjsZH_3X0Tgw

@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Voice AI Chat</title>
+<style>
+  :root {
+    --bg-color: #0e0e23;
+    --text-color: #e0e6f8;
+    --card-bg: #101020;
+    --border-color: #00eaff60;
+    --user-color: #a0f0ff;
+    --assistant-color: #00fff0;
+    --btn-bg: linear-gradient(90deg, #00fff7 15%, #008eaa 95%);
+    --btn-text: #011f27;
+    --btn-shadow: #00fff7a1;
+  }
+  body.light {
+    --bg-color: #f3f3f3;
+    --text-color: #202020;
+    --card-bg: #ffffff;
+    --border-color: #008eaa60;
+    --user-color: #007799;
+    --assistant-color: #006655;
+    --btn-bg: linear-gradient(90deg, #ffd43b 15%, #ff8c00 95%);
+    --btn-text: #202020;
+    --btn-shadow: #ffaa00a1;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-color);
+    color: var(--text-color);
+    font-family: 'Segoe UI', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    transition: background 0.3s, color 0.3s;
+  }
+  .chat-container {
+    max-width: 500px;
+    width: 90%;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 0 20px rgba(0,255,255,0.2);
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+  h1 {
+    color: var(--assistant-color);
+    text-shadow: 0 0 8px var(--assistant-color);
+    font-size: 1.5rem;
+    margin: 0;
+  }
+  #themeToggle {
+    background: none;
+    border: 2px solid var(--assistant-color);
+    color: var(--assistant-color);
+    border-radius: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #chatHistory {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1rem;
+    max-height: 350px;
+    overflow-y: auto;
+    margin-bottom: 1rem;
+  }
+  .msg { margin-bottom: .75rem; display: flex; align-items: center; }
+  .user { color: var(--user-color); }
+  .assistant { color: var(--assistant-color); font-weight: bold; }
+  #recordBtn {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: var(--btn-text);
+    background: var(--btn-bg);
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 0 20px var(--btn-shadow);
+    transition: all 0.3s ease;
+  }
+  #recordBtn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 25px var(--btn-shadow);
+  }
+  #recordBtn.recording {
+    background: linear-gradient(90deg, #ff4c4c 15%, #cc0000 95%);
+    color: #fff;
+    animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 5px red; }
+    50% { box-shadow: 0 0 25px red; }
+    100% { box-shadow: 0 0 5px red; }
+  }
+  #statusMsg {
+    text-align: center;
+    margin-top: 0.5rem;
+    min-height: 1.2em;
+    color: var(--assistant-color);
+  }
+  #errorMsg {
+    text-align: center;
+    margin-top: 0.3rem;
+    color: #ff5252;
+  }
+  /* Circular waveform animation */
+  .thinking-waveform {
+    margin-left: 8px;
+    width: 30px;
+    height: 30px;
+  }
+  .thinking-waveform circle {
+    fill: none;
+    stroke: var(--assistant-color);
+    stroke-width: 2;
+    opacity: 0.6;
+    animation: pulseRing 1.5s infinite ease-in-out;
+    transform-origin: 50% 50%;
+  }
+  .thinking-waveform circle:nth-child(2) { animation-delay: 0.5s; }
+  .thinking-waveform circle:nth-child(3) { animation-delay: 1s; }
+  @keyframes pulseRing {
+    0% { r: 8; opacity: 0.6; }
+    50% { r: 14; opacity: 0; }
+    100% { r: 8; opacity: 0.6; }
+  }
+</style>
+</head>
+<body>
+<div class="chat-container">
+  <header>
+    <h1>🎤 Voice AI Chat</h1>
+    <button id="themeToggle">🌙 Dark</button>
+  </header>
+  <div id="chatHistory"></div>
+  <button id="recordBtn">🎙 Start Recording</button>
+  <div id="statusMsg"></div>
+  <div id="errorMsg"></div>
+  <audio id="replyAudio"></audio>
+</div>
+
+<script>
+  const chatHistoryDiv = document.getElementById('chatHistory');
+  const recordBtn = document.getElementById('recordBtn');
+  const statusMsg = document.getElementById('statusMsg');
+  const errorMsg = document.getElementById('errorMsg');
+  const replyAudio = document.getElementById('replyAudio');
+  const themeToggle = document.getElementById('themeToggle');
+
+  // Theme persistence
+  if (localStorage.getItem('theme') === 'light') {
+    document.body.classList.add('light');
+    themeToggle.textContent = "🌙 Dark";
+  }
+  themeToggle.onclick = () => {
+    document.body.classList.toggle('light');
+    themeToggle.textContent = document.body.classList.contains('light') ? "🌙 Dark" : "☀️ Light";
+    localStorage.setItem('theme', document.body.classList.contains('light') ? 'light' : 'dark');
+  };
+
+  // Session ID
+  function getSessionId() {
+    const params = new URLSearchParams(window.location.search);
+    let id = params.get('session_id');
+    if (!id) {
+      id = Math.random().toString(36).substring(2, 12);
+      params.set('session_id', id);
+      window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
+    }
+    return id;
+  }
+  const sessionId = getSessionId();
+
+  // Append chat message
+  function appendMessage(role, text) {
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    div.textContent = (role === 'user' ? "You: " : "AI: ") + text;
+    chatHistoryDiv.appendChild(div);
+    chatHistoryDiv.scrollTop = chatHistoryDiv.scrollHeight;
+    return div;
+  }
+
+  // Create & attach circular waveform indicator next to user message
+  function showThinkingIndicator(userMsgDiv) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.classList.add("thinking-waveform");
+    svg.setAttribute("viewBox", "0 0 30 30");
+    for (let i = 0; i < 3; i++) {
+      const circle = document.createElementNS(svgNS, "circle");
+      circle.setAttribute("cx", 15);
+      circle.setAttribute("cy", 15);
+      circle.setAttribute("r", "8");
+      svg.appendChild(circle);
+    }
+    userMsgDiv.appendChild(svg);
+  }
+
+  function removeThinkingIndicators() {
+    document.querySelectorAll('.thinking-waveform').forEach(el => el.remove());
+  }
+
+  // Recording logic
+  let mediaRecorder, chunks = [], isRecording = false;
+
+  async function toggleRecording() {
+    errorMsg.textContent = "";
+    if (!isRecording) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        chunks = [];
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        mediaRecorder.onstop = sendToBackend;
+        mediaRecorder.start();
+        isRecording = true;
+        recordBtn.classList.add('recording');
+        recordBtn.textContent = "⏹ Stop & Send";
+        statusMsg.textContent = "Recording...";
+      } catch (err) {
+        errorMsg.textContent = "Mic access error: " + err.message;
+      }
+    } else {
+      mediaRecorder.stop();
+      isRecording = false;
+      recordBtn.classList.remove('recording');
+      recordBtn.textContent = "🎙 Start Recording";
+      statusMsg.textContent = "Processing...";
+    }
+  }
+
+  function sendToBackend() {
+    const blob = new Blob(chunks, { type: 'audio/webm' });
+    const formData = new FormData();
+    formData.append("file", blob, "query.webm");
+
+    // Append temporary user message so waveform can attach
+    const tempUserDiv = appendMessage('user', "(processing...)");
+    showThinkingIndicator(tempUserDiv);
+    statusMsg.textContent = "AI is thinking...";
+
+    fetch(`http://127.0.0.1:8000/agent/chat/${sessionId}`, { method: "POST", body: formData })
+      .then(r => r.json())
+      .then(res => {
+        removeThinkingIndicators();
+        tempUserDiv.textContent = "You: " + (res.transcript || "(no transcript)");
+        appendMessage('assistant', res.llm_response_text || "(no reply)");
+        if (res.audio_url) {
+          replyAudio.src = res.audio_url;
+          replyAudio.play();
+        } else {
+          errorMsg.textContent = "No audio from backend.";
+        }
+        statusMsg.textContent = "";
+      })
+      .catch(err => {
+        removeThinkingIndicators();
+        errorMsg.textContent = "Server error: " + err.message;
+        statusMsg.textContent = "";
+      });
+  }
+
+  recordBtn.onclick = toggleRecording;
+</script>
+</body>
+</html>
